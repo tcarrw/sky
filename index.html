@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mirror · Sky / Sea (You)</title>
+<meta name="color-scheme" content="dark only" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<style>
+  :root{
+    --bg:#0a0c12; --ink:#eaeaf3; --muted:#aab; --accent:#8ad;
+    --sky:#cfe9ff; --sea:#6fb7ff;
+    --sat:1; --ease:140ms;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:linear-gradient(180deg,#06070c 0%,var(--bg) 100%);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:16px}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .brand{font-weight:700}
+  .nav{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+  .chip{padding:8px 12px;border:1px solid #2a2e3a;border-radius:999px;background:#121622;cursor:pointer;user-select:none;transition:all var(--ease) ease}
+  .chip.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(138,173,221,.25) inset}
+  .r{display:flex;gap:8px;align-items:center;margin-left:auto}
+  .panel{margin-top:12px;border:1px solid #1b2130;border-radius:14px;background:#0c101b;overflow:hidden;filter:saturate(var(--sat))}
+  .roomHead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #1b2130}
+  .title{font-weight:700}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  button,.btn{background:#151b2a;color:var(--ink);border:1px solid #2a3245;border-radius:10px;padding:10px 12px;cursor:pointer;transition:all var(--ease) ease}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .primary{background:linear-gradient(180deg,#1c2740,#121a2d);border-color:#2a3856}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;padding:14px}
+  .player{position:relative;border:1px solid #1b2130;border-radius:12px;overflow:hidden;background:#0a0e18}
+  .slot{aspect-ratio:16/9;background:#05070d;display:flex;align-items:center;justify-content:center;position:relative}
+  #thumb{position:absolute;inset:0;background:#000 center/cover no-repeat}
+  iframe{width:100%;height:100%;border:0}
+  .tint{pointer-events:none;position:absolute;inset:0;background:transparent;mix-blend-mode:screen;transition:background .25s ease}
+  .queue{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  input[type="text"]{flex:1;min-width:220px;background:#0f1422;color:var(--ink);border:1px solid #273047;border-radius:10px;padding:10px 12px}
+  .mini{font-size:.9rem;color:var(--muted)}
+  .sliders{display:flex;gap:12px;flex-wrap:wrap}
+  .sliderWrap{display:flex;gap:8px;align-items:center}
+  input[type="range"]{accent-color:var(--accent)}
+  .rules{margin:6px 14px 14px;border:1px dashed #2a3652;border-radius:12px;padding:12px 14px;background:#0b0e18}
+  .kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;border:1px solid #2a3245;border-radius:6px;padding:2px 6px;background:#0f1320;color:#cfe}
+  [data-room="sky"] .roomHead{background:linear-gradient(180deg,rgba(197,225,255,.12),rgba(10,14,24,0))}
+  [data-room="sea"] .roomHead{background:linear-gradient(180deg,rgba(111,183,255,.12),rgba(10,14,24,0))}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Mirror</div>
+    <nav class="nav" id="nav">
+      <div class="chip active" data-nav="sky">Sky</div>
+      <div class="chip" data-nav="sea">Sea</div>
+    </nav>
+    <div class="r">
+      <div class="chip" id="walrus">🐋 Walrus</div>
+    </div>
+  </header>
+
+  <section class="panel" id="panel" data-room="sky">
+    <div class="roomHead">
+      <div class="title" id="roomTitle">Sky · Sigrid</div>
+      <div class="controls">
+        <button class="primary" id="activate">Activate Audio</button>
+        <button id="edgeBtn" class="btn" disabled>Edge 256</button>
+        <span class="mini" id="toneState">128+174 off</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="player">
+        <div class="slot" id="slot">
+          <div id="thumb" role="img" aria-label="Video thumbnail"></div>
+          <div class="tint" id="tint"></div>
+          <div class="mini" id="slotMsg">Paste YouTube IDs below (comma-separated) → <span class="kbd">Load</span> → Play.</div>
+        </div>
+        <div class="queue">
+          <input type="text" id="ids" placeholder="IDs, comma-separated" />
+          <button id="load">Load</button>
+          <button id="prev">Prev</button>
+          <button id="play">Play</button>
+          <button id="next">Next</button>
+          <span class="mini" style="margin-left:auto" id="qStatus">Queue: 0 · Index 0</span>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <div class="sliderWrap">
+          <span class="mini">Red↔Blue</span>
+          <input type="range" min="-100" max="100" value="0" id="tintRange" />
+        </div>
+        <div class="sliderWrap">
+          <span class="mini">Root 128</span>
+          <input type="range" min="0" max="100" value="65" id="vol128" />
+        </div>
+        <div class="sliderWrap">
+          <span class="mini">Carry 174</span>
+          <input type="range" min="0" max="100" value="60" id="vol174" />
+        </div>
+        <div class="sliderWrap">
+          <span class="mini">Master</span>
+          <input type="range" min="0" max="100" value="85" id="masterVol" />
+        </div>
+      </div>
+      <div class="mini">Tip: Activate once; tones persist. Walrus softens everything and slows the UI slightly.</div>
+    </div>
+
+    <div class="rules mini">
+      Sky = language & lightness. Sea = kindness & clarity (prefer interviews first).  
+      Deep link: add <span class="kbd">?room=sky</span> or <span class="kbd">?room=sea</span>. Queues save to your device.
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  // --- State ---
+  var room = "sky";
+  var ctx=null, gMaster=null, g128=null, g174=null, osc128=null, osc174=null, edgeOsc=null, edgeGain=null, edgeTimer=null;
+  var v128=0.65, v174=0.60, vMaster=0.85, walrusOn=false;
+  var q={sky:["Hy9W_mrY_Vk"], sea:[]}, idx={sky:0,sea:0};
+  var player=null, currentId=null;
+
+  // --- Elements ---
+  var nav=document.getElementById("nav");
+  var panel=document.getElementById("panel");
+  var roomTitle=document.getElementById("roomTitle");
+  var activate=document.getElementById("activate");
+  var edgeBtn=document.getElementById("edgeBtn");
+  var toneState=document.getElementById("toneState");
+  var slot=document.getElementById("slot");
+  var thumb=document.getElementById("thumb");
+  var slotMsg=document.getElementById("slotMsg");
+  var ids=document.getElementById("ids");
+  var loadBtn=document.getElementById("load");
+  var prevBtn=document.getElementById("prev");
+  var playBtn=document.getElementById("play");
+  var nextBtn=document.getElementById("next");
+  var qStatus=document.getElementById("qStatus");
+  var tint=document.getElementById("tint");
+  var tintRange=document.getElementById("tintRange");
+  var vol128=document.getElementById("vol128");
+  var vol174=document.getElementById("vol174");
+  var masterVol=document.getElementById("masterVol");
+  var walrus=document.getElementById("walrus");
+
+  // --- Helpers ---
+  function save(){
+    try{ localStorage.setItem("mirrorYouQueues", JSON.stringify(q)); }catch(e){}
+    try{ localStorage.setItem("mirrorYouWalrus", walrusOn?"1":"0"); }catch(e){}
+  }
+  function load(){
+    try{
+      var s=localStorage.getItem("mirrorYouQueues"); if(s){ var o=JSON.parse(s); ["sky","sea"].forEach(function(k){ if(Array.isArray(o[k])) q[k]=o[k];});}
+      walrusOn = localStorage.getItem("mirrorYouWalrus")==="1";
+      document.documentElement.style.setProperty("--sat", walrusOn? "0.85":"1");
+      document.documentElement.style.setProperty("--ease", walrusOn? "220ms":"140ms");
+      if(walrusOn) walrus.classList.add("active");
+    }catch(e){}
+  }
+  function updateQueueUI(){
+    ids.value = (q[room]||[]).join(", ");
+    qStatus.textContent = "Queue: "+(q[room].length)+" · Index "+(idx[room]||0);
+    setThumb();
+  }
+  function setRoom(r){
+    room=r;
+    Array.prototype.forEach.call(nav.children,function(c){ c.classList.toggle("active", c.dataset.nav===r); });
+    panel.dataset.room=r;
+    roomTitle.textContent = (r==="sky"?"Sky · Sigrid":"Sea · Sigrid");
+    updateQueueUI();
+    destroyPlayer();
+  }
+  function getParamRoom(){
+    var m=location.search.match(/[?&]room=(sky|sea)/i);
+    return m?m[1].toLowerCase():null;
+  }
+
+  // --- Audio ---
+  function initAudio(){
+    if(ctx) return;
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    gMaster=ctx.createGain(); gMaster.gain.value=vMaster*(walrusOn?0.8:1.0); gMaster.connect(ctx.destination);
+
+    g128=ctx.createGain(); g128.gain.value=v128*(walrusOn?0.75:1.0);
+    g174=ctx.createGain(); g174.gain.value=v174*(walrusOn?0.75:1.0);
+
+    osc128=ctx.createOscillator(); osc128.type="sine"; osc128.frequency.value=128; osc128.connect(g128).connect(gMaster); osc128.start();
+    osc174=ctx.createOscillator(); osc174.type="sine"; osc174.frequency.value=174; osc174.connect(g174).connect(gMaster); osc174.start();
+
+    edgeGain=ctx.createGain(); edgeGain.gain.value=0.0; edgeGain.connect(gMaster);
+
+    toneState.textContent="128+174 on";
+    edgeBtn.disabled=false;
+
+    ["touchstart","pointerdown","visibilitychange"].forEach(function(ev){
+      window.addEventListener(ev,function(){ try{ if(ctx && ctx.state!=='running') ctx.resume(); }catch(e){} }, {passive:true});
+    });
+  }
+  function setVolumes(){
+    if(!ctx) return;
+    gMaster.gain.value=vMaster*(walrusOn?0.8:1.0);
+    g128.gain.value=v128*(walrusOn?0.75:1.0);
+    g174.gain.value=v174*(walrusOn?0.75:1.0);
+  }
+  function triggerEdge(){
+    if(!ctx) return;
+    try{ if(edgeOsc){ edgeOsc.stop(); edgeOsc.disconnect(); } }catch(e){}
+    edgeOsc=ctx.createOscillator(); edgeOsc.type="sine"; edgeOsc.frequency.value=256; edgeOsc.connect(edgeGain);
+    var t=ctx.currentTime; edgeGain.gain.cancelScheduledValues(t);
+    edgeGain.gain.setValueAtTime(0.0,t);
+    edgeGain.gain.linearRampToValueAtTime(0.25*(walrusOn?0.7:1.0), t+0.25);
+    edgeOsc.start();
+    edgeGain.gain.setTargetAtTime(0.0, t+9.0, 0.9);
+    setTimeout(function(){ try{edgeOsc.stop(); edgeOsc.disconnect(); edgeOsc=null;}catch(e){} }, 11000);
+  }
+
+  // --- Tint ---
+  function applyTint(){
+    var v=parseInt(tintRange.value,10)||0;
+    var r = Math.max(0, v), b = Math.max(0, -v);
+    var rA = Math.min(0.35, r/100*0.35) * (walrusOn?0.8:1.0);
+    var bA = Math.min(0.35, b/100*0.35) * (walrusOn?0.8:1.0);
+    var col = r>0 ? "rgba(255,60,60,"+rA+")" : "rgba(80,160,255,"+bA+")";
+    tint.style.background= col;
+  }
+
+  // --- YouTube player ---
+  function setThumb(){
+    var a=q[room]; if(!a || !a.length){ thumb.style.backgroundImage="none"; slotMsg.style.display="block"; return; }
+    var id=a[idx[room]||0];
+    thumb.style.backgroundImage="url('https://i.ytimg.com/vi/"+id+"/hqdefault.jpg')";
+    slotMsg.style.display="none";
+  }
+  function destroyPlayer(){
+    if(player && typeof player.destroy==="function"){ try{player.destroy();}catch(e){} }
+    player=null; currentId=null;
+    thumb.style.display="block";
+  }
+  function buildPlayer(id){
+    destroyPlayer();
+    var c=document.createElement("div"); c.id="ytFrame"; c.style.width="100%"; c.style.height="100%";
+    slot.innerHTML=""; slot.appendChild(c); slot.appendChild(tint); // keep tint on top
+    player=new YT.Player("ytFrame",{
+      videoId:id,
+      playerVars:{playsinline:1,rel:0,modestbranding:1,iv_load_policy:3,cc_load_policy:1,origin:location.origin},
+      events:{
+        'onReady': function(){ thumb.style.display="none"; },
+        'onStateChange': function(ev){
+          if(ev.data===YT.PlayerState.ENDED){ next(); }
+        }
+      }
+    });
+    currentId=id;
+  }
+  function currentArr(){ return q[room]||[]; }
+  function loadFromInput(){
+    var txt=(ids.value||"").trim();
+    q[room] = txt? txt.split(",").map(function(s){return s.trim();}).filter(Boolean) : [];
+    idx[room]=0; save(); updateQueueUI();
+    if(q[room].length){ buildPlayer(q[room][0]); }
+  }
+  function next(){
+    var a=currentArr(); if(!a.length) return;
+    idx[room]=(idx[room]+1)%a.length; save(); updateQueueUI(); buildPlayer(a[idx[room]]);
+  }
+  function prev(){
+    var a=currentArr(); if(!a.length) return;
+    idx[room]=(idx[room]-1+a.length)%a.length; save(); updateQueueUI(); buildPlayer(a[idx[room]]);
+  }
+  function playPause(){
+    if(!player || !player.playVideo) return;
+    var s=player.getPlayerState();
+    if(s===YT.PlayerState.PLAYING){ player.pauseVideo(); }
+    else { player.playVideo(); }
+  }
+
+  // --- Wire UI ---
+  nav.addEventListener("click",function(e){
+    var n=e.target && e.target.dataset && e.target.dataset.nav; if(!n) return;
+    setRoom(n); history.replaceState(null,"","?room="+n); save();
+  });
+  activate.addEventListener("click",initAudio);
+  edgeBtn.addEventListener("click",triggerEdge);
+  loadBtn.addEventListener("click",loadFromInput);
+  prevBtn.addEventListener("click",prev);
+  nextBtn.addEventListener("click",next);
+  document.getElementById("play").addEventListener("click",playPause);
+  tintRange.addEventListener("input",applyTint);
+  vol128.addEventListener("input",function(e){ v128=(parseInt(e.target.value,10)||0)/100; setVolumes(); });
+  vol174.addEventListener("input",function(e){ v174=(parseInt(e.target.value,10)||0)/100; setVolumes(); });
+  masterVol.addEventListener("input",function(e){ vMaster=(parseInt(e.target.value,10)||0)/100; setVolumes(); });
+  walrus.addEventListener("click",function(){
+    walrusOn = !walrusOn;
+    document.documentElement.style.setProperty("--sat", walrusOn? "0.85":"1");
+    document.documentElement.style.setProperty("--ease", walrusOn? "220ms":"140ms");
+    setVolumes(); applyTint(); save();
+  });
+
+  // --- Boot ---
+  load();
+  var pr=getParamRoom(); if(pr) room=pr;
+  Array.prototype.forEach.call(nav.children,function(c){ c.classList.toggle("active", c.dataset.nav===room); });
+  panel.dataset.room=room;
+  roomTitle.textContent = (room==="sky"?"Sky · Sigrid":"Sea · Sigrid");
+  // seed default for Sky if empty
+  if(!q.sky || !q.sky.length){ q.sky=["Hy9W_mrY_Vk"]; }
+  updateQueueUI();
+  applyTint();
+
+  // YouTube API loader
+  var tag=document.createElement('script'); tag.src="https://www.youtube.com/iframe_api";
+  var firstScript=document.getElementsByTagName('script')[0]; firstScript.parentNode.insertBefore(tag, firstScript);
+  window.onYouTubeIframeAPIReady=function(){
+    if(q[room].length){ buildPlayer(q[room][ idx[room]||0 ]); }
+  };
+})();
+</script>
+</body>
+</html>
